@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Мои ДЗ</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"/>
+</head>
+<body>
+<div class="container mt-4">
+    <div th:replace="fragments/navbar :: navbar"></div>
+    <h3 class="mb-4">Мои домашние задания</h3>
+
+    <!-- ФОРМА ДОБАВЛЕНИЯ ДЗ -->
+    <form id="addHwForm" class="row g-3 mb-4">
+        <div class="col-md-3">
+            <input type="text" id="title" class="form-control" placeholder="Заголовок ДЗ" required>
+        </div>
+        <div class="col-md-4">
+            <textarea id="description" class="form-control" placeholder="Описание" rows="1"></textarea>
+        </div>
+        <div class="col-md-2">
+            <input type="date" id="dueDate" class="form-control" required>
+        </div>
+        <div class="col-md-2">
+            <select id="courseId" class="form-select" required>
+                <option value="">Мой курс</option>
+            </select>
+        </div>
+        <div class="col-auto">
+            <button type="submit" class="btn btn-success btn-lg">Добавить ДЗ</button>
+        </div>
+    </form>
+
+    <!-- ТАБЛИЦА ДЗ -->
+    <div class="table-responsive">
+        <table class="table table-bordered table-striped" id="hwTable">
+            <thead class="table-primary">
+            <tr>
+                <th>ID</th>
+                <th>Заголовок</th>
+                <th>Описание</th>
+                <th>Срок</th>
+                <th>Курс</th>
+                <th>Сдач</th>
+                <th>Действия</th>
+            </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+
+    <!-- РАЗДЕЛ: МОИ СТУДЕНТЫ -->
+    <hr class="my-5">
+    <h3>Мои студенты</h3>
+    <div class="table-responsive">
+        <table class="table table-bordered table-hover" id="studentsTable">
+            <thead class="table-light">
+            <tr>
+                <th>ID</th>
+                <th>Имя</th>
+                <th>Email</th>
+                <th>Группа</th>
+                <th>Курсы</th>
+            </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    const hwApi = '/api/homeworks';
+    const coursesApi = '/api/courses';
+    const usersApi = '/api/users?role=STUDENT';
+
+    // Загрузка курсов учителя
+    function loadMyCourses() {
+        fetch(coursesApi, { credentials: "include" })
+            .then(r => r.json())
+            .then(courses => {
+                const select = document.getElementById('courseId');
+                select.innerHTML = '<option value="">Выберите курс</option>';
+                courses.forEach(c => {
+                    select.innerHTML += `<option value="${c.id}">${c.title}</option>`;
+                });
+            });
+    }
+
+    // Загрузка ДЗ учителя
+    function loadMyHw() {
+        fetch(hwApi, { credentials: "include" })
+            .then(r => r.json())
+            .then(hws => {
+                const tbody = document.querySelector('#hwTable tbody');
+                tbody.innerHTML = '';
+                hws.forEach(h => {
+                    if (h.teacherName !== document.querySelector('[th\\:text="${#authentication.name}"]')?.textContent) return;
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+            <td>${h.id}</td>
+            <td><input type="text" value="${h.title}" onblur="save(${h.id}, this.parentElement.parentElement)" style="border:none;width:100%;"></td>
+            <td><textarea onblur="save(${h.id}, this.parentElement.parentElement)" style="border:none;width:100%;">${h.description || ''}</textarea></td>
+            <td><input type="date" value="${h.dueDate}" onblur="save(${h.id}, this.parentElement.parentElement)" style="border:none;"></td>
+            <td>${h.courseName}</td>
+            <td class="text-center">${h.submissionCount}</td>
+            <td>
+              <button class="btn btn-sm btn-success me-2" onclick="save(${h.id}, this.parentElement.parentElement)">Сохранить</button>
+            </td>
+          `;
+                    tbody.appendChild(tr);
+                });
+            });
+    }
+
+    // СОХРАНЕНИЕ ДЗ
+    function save(id, row) {
+        const title = row.cells[1].querySelector('input').value;
+        const description = row.cells[2].querySelector('textarea').value;
+        const dueDate = row.cells[3].querySelector('input').value;
+
+        fetch(`${hwApi}/${id}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ title, description, dueDate }),
+            credentials: "include"
+        })
+            .then(() => {
+                row.style.backgroundColor = '#d4edda';
+                setTimeout(() => row.style.backgroundColor = '', 1000);
+            });
+    }
+
+    // ДОБАВЛЕНИЕ ДЗ
+    document.getElementById("addHwForm").addEventListener("submit", e => {
+        e.preventDefault();
+        const data = {
+            title: document.getElementById('title').value,
+            description: document.getElementById('description').value,
+            dueDate: document.getElementById('dueDate').value,
+            courseId: document.getElementById('courseId').value
+        };
+        fetch(hwApi, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data),
+            credentials: "include"
+        })
+            .then(() => {
+                e.target.reset();
+                loadMyHw();
+                alert("ДЗ добавлено!");
+            });
+    });
+
+    // Загрузка студентов
+    function loadStudents() {
+        fetch(usersApi, { credentials: "include" })
+            .then(r => r.json())
+            .then(students => {
+                const tbody = document.querySelector('#studentsTable tbody');
+                tbody.innerHTML = '';
+                students.forEach(s => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+            <td>${s.id}</td>
+            <td>${s.username}</td>
+            <td>${s.email}</td>
+            <td>${s.group?.name || '-'}</td>
+            <td class="text-center">${s.courses?.length || 0}</td>
+          `;
+                    tbody.appendChild(tr);
+                });
+            });
+    }
+
+    // ENTER = СОХРАНИТЬ
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') {
+            e.preventDefault();
+            const row = e.target.closest('tr');
+            if (row && row.closest('#hwTable')) {
+                const id = row.cells[0].textContent;
+                save(id, row);
+            }
+        }
+    });
+
+    // СТАРТ
+    loadMyCourses();
+    loadMyHw();
+    loadStudents();
+</script>
+</body>
+</html>

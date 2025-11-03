@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Роли</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"/>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet"/>
+</head>
+<body>
+<div class="container mt-4">
+  <div th:replace="fragments/navbar :: navbar"></div>
+
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h3>Управление ролями</h3>
+    <button class="btn btn-success btn-lg" onclick="document.getElementById('addRoleForm').scrollIntoView()">
+      <i class="bi bi-plus-circle"></i> Добавить роль
+    </button>
+  </div>
+
+  <!-- ФОРМА ДОБАВЛЕНИЯ — ВИДИМО И КРУТО! -->
+  <div class="card mb-4 border-primary">
+    <div class="card-header bg-primary text-white">
+      <h5><i class="bi bi-plus-lg"></i> Новая роль</h5>
+    </div>
+    <div class="card-body">
+      <form id="addRoleForm" class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label"><strong>Название роли</strong></label>
+          <input type="text" id="name" class="form-control form-control-lg" placeholder="Например: СУПЕРВИЗОР" required>
+        </div>
+        <div class="col-md-3 d-flex align-items-end">
+          <button type="submit" class="btn btn-success btn-lg w-100">
+            <i class="bi bi-check-circle"></i> Добавить
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ПОИСК -->
+  <div class="mb-3">
+    <input type="text" id="searchInput" class="form-control" placeholder="🔍 Поиск по ролям..." onkeyup="searchRoles()">
+  </div>
+
+  <!-- ТАБЛИЦА -->
+  <div class="table-responsive">
+    <table class="table table-bordered table-striped table-hover" id="rolesTable">
+      <thead class="table-primary">
+      <tr>
+        <th onclick="sortTable(0)">ID <i class="bi bi-arrow-down-up"></i></th>
+        <th onclick="sortTable(1)">Название роли <i class="bi bi-arrow-down-up"></i></th>
+        <th>Действия</th>
+      </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  const apiUrl = '/api/roles';
+
+  // Загрузка ролей
+  function loadRoles() {
+    fetch(apiUrl, { credentials: "include" })
+            .then(r => r.json())
+            .then(roles => {
+              const tbody = document.querySelector('#rolesTable tbody');
+              tbody.innerHTML = '';
+              roles.forEach(role => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+            <td>${role.id}</td>
+            <td>
+              <input type="text" value="${role.name}"
+                     onblur="saveRole(${role.id}, this.parentElement.parentElement)"
+                     class="form-control" style="border:none;">
+            </td>
+            <td>
+              <button class="btn btn-sm btn-success" onclick="saveRole(${role.id}, this.parentElement.parentElement)">
+                <i class="bi bi-save"></i>
+              </button>
+              <button class="btn btn-sm btn-danger" onclick="deleteRole(${role.id})">
+                <i class="bi bi-trash"></i>
+              </button>
+            </td>
+          `;
+                tbody.appendChild(tr);
+              });
+            });
+  }
+
+  // СОХРАНЕНИЕ
+  function saveRole(id, row) {
+    const name = row.querySelector('input').value.trim();
+    if (!name) {
+      alert("Название не может быть пустым!");
+      return;
+    }
+    fetch(`${apiUrl}/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+      credentials: "include"
+    })
+            .then(() => {
+              row.style.backgroundColor = '#d4edda';
+              setTimeout(() => row.style.backgroundColor = '', 1000);
+            })
+            .catch(() => {
+              row.style.backgroundColor = '#f8d7da';
+              setTimeout(() => row.style.backgroundColor = '', 1000);
+            });
+  }
+
+  // ДОБАВЛЕНИЕ
+  document.getElementById("addRoleForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const name = document.getElementById('name').value.trim();
+    if (!name) {
+      alert("Введите название роли!");
+      return;
+    }
+    fetch(apiUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+      credentials: "include"
+    })
+            .then(() => {
+              e.target.reset();
+              loadRoles();
+              alert("Роль добавлена!");
+            });
+  });
+
+  // УДАЛЕНИЕ
+  function deleteRole(id) {
+    if (confirm("Удалить роль? Это может сломать пользователей!")) {
+      fetch(`${apiUrl}/${id}`, { method: "DELETE", credentials: "include" })
+              .then(() => loadRoles());
+    }
+  }
+
+  // ПОИСК
+  function searchRoles() {
+    const filter = document.getElementById('searchInput').value.toLowerCase();
+    const rows = document.querySelectorAll('#rolesTable tbody tr');
+    rows.forEach(row => {
+      const text = row.textContent.toLowerCase();
+      row.style.display = text.includes(filter) ? '' : 'none';
+    });
+  }
+
+  // СОРТИРОВКА
+  function sortTable(n) {
+    const table = document.getElementById("rolesTable");
+    let switching = true;
+    while (switching) {
+      switching = false;
+      const rows = table.rows;
+      for (let i = 1; i < (rows.length - 1); i++) {
+        let shouldSwitch = false;
+        const x = rows[i].getElementsByTagName("TD")[n];
+        const y = rows[i + 1].getElementsByTagName("TD")[n];
+        if (x.innerHTML.toLowerCase() > y.innerHTML.toLowerCase()) {
+          shouldSwitch = true;
+          break;
+        }
+      }
+      if (shouldSwitch) {
+        rows[i].parentNode.insertBefore(rows[i + 1], rows[i]);
+        switching = true;
+      }
+    }
+  }
+
+  // ENTER = СОХРАНИТЬ
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT') {
+      e.preventDefault();
+      const row = e.target.closest('tr');
+      const id = row.cells[0].textContent;
+      saveRole(id, row);
+    }
+  });
+
+  // СТАРТ
+  loadRoles();
+</script>
+</body>
+</html>

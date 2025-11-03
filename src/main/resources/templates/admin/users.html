@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Сдачи ДЗ</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"/>
+</head>
+<body>
+<div class="container mt-4">
+  <div th:replace="fragments/navbar :: navbar"></div>
+  <h3>Сдачи домашних заданий</h3>
+
+  <!-- ФОРМА ДОБАВЛЕНИЯ — КАК В USERS! -->
+  <form id="addSubmissionForm" class="row g-2 mb-3">
+    <div class="col-md-3">
+      <select id="homeworkId" class="form-select" required>
+        <option value="">Выберите домашку</option>
+      </select>
+    </div>
+    <div class="col-md-3" sec:authorize="hasRole('ADMIN')">
+      <select id="studentId" class="form-select">
+        <option value="">Выберите студента</option>
+      </select>
+    </div>
+    <div class="col-md-5">
+      <textarea id="answerText" class="form-control" placeholder="Ответ" rows="2" required></textarea>
+    </div>
+    <div class="col-auto">
+      <button type="submit" class="btn btn-success">Сдать ДЗ</button>
+    </div>
+  </form>
+
+  <!-- ТАБЛИЦА — EXCEL-СТИЛЬ -->
+  <div class="table-responsive">
+    <table class="table table-bordered table-striped" id="table">
+      <thead class="table-light">
+      <tr>
+        <th>ID</th>
+        <th>Домашка</th>
+        <th>Студент</th>
+        <th>Ответ</th>
+        <th>Дата</th>
+        <th>Оценка</th>
+        <th>Действия</th>
+      </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  const api = '/api/submissions';
+  const homeworkApi = '/api/homeworks';
+  const usersApi = '/api/users';
+
+  // Загрузка домашек
+  function loadHomeworks() {
+    fetch(homeworkApi, { credentials: "include" })
+            .then(r => r.json())
+            .then(data => {
+              const select = document.getElementById('homeworkId');
+              select.innerHTML = '<option value="">Выберите домашку</option>';
+              data.forEach(h => select.innerHTML += `<option value="${h.id}">${h.title}</option>`);
+            });
+  }
+
+  // Загрузка студентов (только для админа)
+  function loadStudents() {
+    fetch(usersApi, { credentials: "include" })
+            .then(r => r.json())
+            .then(users => {
+              const select = document.getElementById('studentId');
+              select.innerHTML = '<option value="">Выберите студента</option>';
+              users.filter(u => u.roleName === 'USER').forEach(u => {
+                select.innerHTML += `<option value="${u.id}">${u.username}</option>`;
+              });
+            });
+  }
+
+  // Загрузка сдач
+  function load() {
+    fetch(api, { credentials: "include" })
+            .then(r => r.json())
+            .then(data => {
+              const tbody = document.querySelector('#table tbody');
+              tbody.innerHTML = '';
+              data.forEach(s => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+            <td>${s.id}</td>
+            <td>${s.homeworkTitle || '-'}</td>
+            <td>${s.studentUsername || '-'}</td>
+            <td>
+              <textarea onblur="save(${s.id}, this.parentElement.parentElement)"
+                        style="border:none;width:100%;resize:vertical;">${s.answerText || ''}</textarea>
+            </td>
+            <td>${new Date(s.submittedAt).toLocaleString()}</td>
+            <td>
+              <input type="number" min="0" max="100" value="${s.grade || ''}"
+                     onblur="save(${s.id}, this.parentElement.parentElement)"
+                     style="border:none;width:60px;">
+            </td>
+            <td>
+              <button class="btn btn-sm btn-success me-2" onclick="save(${s.id}, this.parentElement.parentElement)">💾</button>
+              <button sec:authorize="hasAnyRole('ADMIN','TEACHER')"
+                      class="btn btn-sm btn-danger" onclick="deleteSubmission(${s.id})">🗑️</button>
+            </td>
+          `;
+                tbody.appendChild(tr);
+              });
+            });
+  }
+
+  // СОХРАНЕНИЕ
+  function save(id, row) {
+    const answerText = row.querySelector('textarea').value;
+    const grade = row.querySelector('input[type=number]').value;
+
+    fetch(`${api}/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ answerText, grade: grade || null }),
+      credentials: "include"
+    })
+            .then(() => {
+              row.style.backgroundColor = '#d4edda';
+              setTimeout(() => row.style.backgroundColor = '', 1000);
+            })
+            .catch(() => {
+              row.style.backgroundColor = '#f8d7da';
+              setTimeout(() => row.style.backgroundColor = '', 1000);
+            });
+  }
+
+  // ДОБАВЛЕНИЕ
+  document.getElementById("addSubmissionForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const data = {
+      homeworkId: document.getElementById('homeworkId').value,
+      answerText: document.getElementById('answerText').value
+    };
+    // Админ может указать студента
+    if (document.getElementById('studentId')) {
+      data.studentId = document.getElementById('studentId').value;
+    }
+    fetch(api, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+      credentials: "include"
+    })
+            .then(() => {
+              e.target.reset();
+              load();
+            });
+  });
+
+  // УДАЛЕНИЕ
+  function deleteSubmission(id) {
+    if (confirm("Удалить сдачу?")) {
+      fetch(`${api}/${id}`, { method: "DELETE", credentials: "include" })
+              .then(() => load());
+    }
+  }
+
+  // ENTER = СОХРАНИТЬ
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey && e.target.tagName !== 'BUTTON') {
+      e.preventDefault();
+      const row = e.target.closest('tr');
+      if (row) {
+        const id = row.querySelector('td').textContent;
+        save(id, row);
+      }
+    }
+  });
+
+  // СТАРТ
+  load();
+  loadHomeworks();
+  if (document.getElementById('studentId')) loadStudents();
+</script>
+</body>
+</html>

@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Мои домашки</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"/>
+  <style>
+    .status-sdan { background-color: #d4edda !important; }
+    .status-otsenka { background-color: #fff3cd !important; }
+    .status-prosroch { background-color: #f8d7da !important; }
+    .badge-sdan { background-color: #28a745; }
+    .badge-otsenka { background-color: #ffc107; }
+    .badge-prosroch { background-color: #dc3545; }
+  </style>
+</head>
+<body>
+<div class="container mt-4">
+  <div th:replace="fragments/navbar :: navbar"></div>
+
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 class="mb-0">Мои домашние задания</h3>
+    <div>
+      <span class="badge bg-primary me-2" id="totalHw">0</span>
+      <span class="badge bg-success" id="sdanoHw">0</span>
+    </div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-hover table-bordered align-middle" id="hwTable">
+      <thead class="table-light">
+      <tr>
+        <th>ДЗ</th>
+        <th>Курс</th>
+        <th>Препод</th>
+        <th>Срок</th>
+        <th>Статус</th>
+        <th>Действия</th>
+      </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- МОДАЛЬНОЕ ОКНО СДАЧИ -->
+<div class="modal fade" id="submitModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title">Сдать ДЗ: <span id="hwTitle"></span></h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form id="submitForm">
+          <input type="hidden" id="hwId">
+          <div class="mb-3">
+            <label class="form-label fw-bold">Ответ</label>
+            <textarea id="answer" class="form-control" rows="5" placeholder="Напишите решение..." required></textarea>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-bold">Файл (PDF, DOC, ZIP и т.д.)</label>
+            <input type="file" id="file" class="form-control">
+            <small class="text-muted">Макс. 10 МБ</small>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+        <button type="button" class="btn btn-success btn-lg" onclick="submitHw()">
+          <i class="bi bi-send"></i> Сдать ДЗ
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const apiMy = '/api/homeworks/my';
+  const apiSubmit = '/api/homeworks';
+  let currentHwId = null;
+
+  function load() {
+    fetch(apiMy, { credentials: "include" })
+            .then(r => r.json())
+            .then(hws => {
+              const tbody = document.querySelector('#hwTable tbody');
+              tbody.innerHTML = '';
+              const total = hws.length;
+              let sdano = 0;
+
+              const now = new Date();
+              hws.forEach(h => {
+                const due = new Date(h.dueDate);
+                let status = 'Не сдано';
+                let badgeClass = 'bg-danger';
+                let rowClass = 'table-light';
+
+                if (h.submissionCount > 0) {
+                  sdano++;
+                  status = h.grade ? `Оценка: ${h.grade}` : 'Сдано';
+                  badgeClass = h.grade ? 'bg-warning text-dark' : 'bg-success';
+                  rowClass = h.grade ? 'status-otsenka' : 'status-sdan';
+                } else if (due < now) {
+                  status = 'Просрочено';
+                  badgeClass = 'bg-danger';
+                  rowClass = 'status-prosroch';
+                }
+
+                const tr = document.createElement('tr');
+                tr.className = rowClass;
+                tr.innerHTML = `
+            <td>
+              <strong>${h.title}</strong><br>
+              <small class="text-muted">${h.description || 'Без описания'}</small>
+            </td>
+            <td><span class="badge bg-info">${h.courseName}</span></td>
+            <td>${h.teacherName}</td>
+            <td>${due.toLocaleDateString('ru-RU')}</td>
+            <td><span class="badge ${badgeClass}">${status}</span></td>
+            <td>
+              ${h.submissionCount === 0 ? `<button class="btn btn-primary btn-sm" onclick="openSubmit(${h.id}, '${h.title}')">
+                Сдать
+              </button>` : '<i class="bi bi-check-circle text-success"></i> Сдано'}
+            </td>
+          `;
+                tbody.appendChild(tr);
+              });
+
+              document.getElementById('totalHw').textContent = total;
+              document.getElementById('sdanoHw').textContent = sdano;
+            });
+  }
+
+  function openSubmit(id, title) {
+    currentHwId = id;
+    document.getElementById('hwTitle').textContent = title;
+    document.getElementById('answer').value = '';
+    document.getElementById('file').value = '';
+    new bootstrap.Modal(document.getElementById('submitModal')).show();
+  }
+
+  function submitHw() {
+    const answer = document.getElementById('answer').value.trim();
+    const file = document.getElementById('file').files[0];
+
+    if (!answer) {
+      alert('Напишите ответ!');
+      return;
+    }
+
+    const form = new FormData();
+    form.append('answer', answer);
+    if (file) form.append('file', file);
+
+    fetch(`${apiSubmit}/${currentHwId}/submit`, {
+      method: 'POST',
+      body: form,
+      credentials: "include"
+    })
+            .then(r => {
+              if (!r.ok) throw new Error('Ошибка отправки');
+              bootstrap.Modal.getInstance(document.getElementById('submitModal')).hide();
+              load();
+              alert('ДЗ успешно сдано!');
+            })
+            .catch(() => alert('Ошибка! Проверьте файл или интернет.'));
+  }
+
+  // СТАРТ
+  load();
+</script>
+</body>
+</html>

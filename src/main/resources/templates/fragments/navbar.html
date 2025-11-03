@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Навбар</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"/>
+</head>
+<body>
+
+<nav th:fragment="navbar" class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm">
+  <div class="container-fluid">
+    <a class="navbar-brand fw-bold" href="#">EduPlatform</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+
+    <div class="collapse navbar-collapse" id="navbarNav">
+      <ul class="navbar-nav me-auto">
+
+        <!-- АДМИН -->
+        <li class="nav-item dropdown" sec:authorize="hasRole('ADMIN')">
+          <a class="nav-link dropdown-toggle text-white" href="#" data-bs-toggle="dropdown">Админ</a>
+          <ul class="dropdown-menu">
+            <li><a class="dropdown-item" th:href="@{/admin/dashboard}">Главная</a></li>
+            <li><a class="dropdown-item" th:href="@{/admin/users}">Пользователи</a></li>
+            <li><a class="dropdown-item" th:href="@{/admin/groups}">Группы</a></li>
+            <li><a class="dropdown-item" th:href="@{/admin/courses}">Курсы</a></li>
+            <li><a class="dropdown-item" th:href="@{/admin/departments}">Департаменты</a></li>
+            <li><a class="dropdown-item" th:href="@{/admin/profiles}">Профили</a></li>
+            <li><a class="dropdown-item" th:href="@{/admin/roles}">Роли</a></li>
+            <li><a class="dropdown-item" th:href="@{/admin/submissions}">Сдачи</a></li>
+            <li><a class="dropdown-item" th:href="@{/admin/homeworks}">ДЗ</a></li>
+          </ul>
+        </li>
+
+        <!-- УЧИТЕЛЬ -->
+        <li class="nav-item dropdown" sec:authorize="hasRole('TEACHER')">
+          <a class="nav-link dropdown-toggle text-white" href="#" data-bs-toggle="dropdown">Учитель</a>
+          <ul class="dropdown-menu">
+            <li><a class="dropdown-item" th:href="@{/teacher/homeworks}">Мои ДЗ</a></li>
+            <li><a class="dropdown-item" th:href="@{/teacher/students}">Мои студенты</a></li>
+            <li><a class="dropdown-item" th:href="@{/teacher/submissions}">Сдачи ДЗ</a></li>
+          </ul>
+        </li>
+
+        <!-- СТУДЕНТ -->
+        <li class="nav-item" sec:authorize="hasRole('STUDENT')">
+          <a class="nav-link text-white" th:href="@{/student/homeworks}">Мои ДЗ</a>
+        </li>
+
+      </ul>
+
+      <!-- ВЫХОД -->
+      <form th:action="@{/api/auth/logout}" method="post" class="d-inline">
+        <button type="submit" class="btn btn-outline-light">Выйти</button>
+      </form>
+    </div>
+  </div>
+</nav>
+
+</body>
+</html>
