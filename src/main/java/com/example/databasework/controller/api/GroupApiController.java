@@ -22,7 +22,7 @@ public class GroupApiController {
     @GetMapping
     public List<GroupDto> getAllGroups() {
         return groupService.getAllGroups().stream()
-                .map(GroupDto::from)
+                .map(g -> new GroupDto(g.getId(), g.getName()))
                 .toList();
     }
 

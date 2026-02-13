@@ -8,7 +8,7 @@ import java.util.Optional;
 public interface UserService {
     List<UserModel> getAllUsers();
     Optional<UserModel> getUserById(Long id);
-    UserModel saveUser(UserModel user);
+    UserModel saveUser(UserModel user);  // ← ОСТАВЬ saveUser()
     void deleteUser(Long id);
 
     List<UserDto> getAllUsersDto();

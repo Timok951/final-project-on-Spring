@@ -24,12 +24,13 @@ public class CustomUserDetailsService implements UserDetailsService {
         UserModel user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new UsernameNotFoundException("Пользователь не найден: " + username));
 
-        String roleName = user.getRole().getName();
+        // ← ИСПРАВЛЕНО: .name() для RoleEnum → String
+        String roleName = user.getRole().getName().name();
 
-        // Добавляем префикс ROLE_ — чтобы Spring Security понимал, что это роль
-        String authority = roleName.startsWith("ROLE_") ? roleName : "ROLE_" + roleName;
+        // Добавляем префикс ROLE_
+        String authority = "ROLE_" + roleName;
 
-        System.out.println("✅ User " + username + " authorities: " + authority);
+        System.out.println("User " + username + " authorities: " + authority);
 
         return org.springframework.security.core.userdetails.User.builder()
                 .username(user.getUsername())

@@ -2,28 +2,32 @@ package com.example.databasework.dto;
 
 import com.example.databasework.model.UserModel;
 
-
 public record UserDto(
-        Long id,              // null при создании
+        Long id,
         String username,
         String email,
-        String password,      // null при чтении
-        String roleName       // "ADMIN", "TEACHER", "STUDENT"
+        String password,
+        Long roleId,
+        String roleName,     // ← String!
+        String groupName
 ) {
-    // Из модели в DTO
-    public static UserDto from(UserModel u) {
-        return new UserDto(u.getId(), u.getUsername(), u.getEmail(), null, u.getRole().getName());
+    public static UserDto from(UserModel user) {
+        return new UserDto(
+                user.getId(),
+                user.getUsername(),
+                user.getEmail(),
+                null,
+                user.getRole() != null ? user.getRole().getId() : null,
+                user.getRole() != null ? user.getRole().getName().name() : "NONE",  // ← .name()!
+                user.getGroup() != null ? user.getGroup().getName() : "NONE"
+        );
     }
 
-    // Из DTO в модель (для создания/обновления)
     public UserModel toModel() {
         UserModel user = new UserModel();
-        user.setId(this.id());
-        user.setUsername(this.username());
-        user.setEmail(this.email());
-        if (this.password() != null) {
-            user.setPassword(this.password()); // Захэшируем в сервисе!
-        }
+        user.setId(id);
+        user.setUsername(username);
+        user.setEmail(email);
         return user;
     }
 }

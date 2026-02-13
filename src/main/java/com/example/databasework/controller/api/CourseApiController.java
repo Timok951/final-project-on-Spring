@@ -23,9 +23,13 @@ public class CourseApiController {
     private final DepartmentRepository departmentRepository;
 
     @GetMapping
-    public List<CourseDto> getAll() {
+    public List<CourseDto> getAllCourses() {
         return courseService.getAllCourses().stream()
-                .map(CourseDto::from)
+                .map(c -> new CourseDto(
+                        c.getId(),
+                        c.getTitle(),
+                        c.getDepartment() != null ? c.getDepartment().getName() : "NONE"
+                ))
                 .toList();
     }
 

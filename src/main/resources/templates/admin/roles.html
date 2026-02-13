@@ -8,16 +8,16 @@
 </head>
 <body>
 <div class="container mt-4">
-  <div th:replace="fragments/navbar :: navbar"></div>
+  <div th:replace="~{fragments/navbar :: navbar}"></div>
 
   <div class="d-flex justify-content-between align-items-center mb-3">
-    <h3>Управление ролями</h3>
-    <button class="btn btn-success btn-lg" onclick="document.getElementById('addRoleForm').scrollIntoView()">
-      <i class="bi bi-plus-circle"></i> Добавить роль
-    </button>
+    <h3>Управление ролями</hfetch>
+      <button class="btn btn-success btn-lg" onclick="document.getElementById('addRoleForm').scrollIntoView()">
+        <i class="bi bi-plus-circle"></i> Добавить роль
+      </button>
   </div>
 
-  <!-- ФОРМА ДОБАВЛЕНИЯ — ВИДИМО И КРУТО! -->
+  <!-- ФОРМА ДОБАВЛЕНИЯ -->
   <div class="card mb-4 border-primary">
     <div class="card-header bg-primary text-white">
       <h5><i class="bi bi-plus-lg"></i> Новая роль</h5>
@@ -39,7 +39,7 @@
 
   <!-- ПОИСК -->
   <div class="mb-3">
-    <input type="text" id="searchInput" class="form-control" placeholder="🔍 Поиск по ролям..." onkeyup="searchRoles()">
+    <input type="text" id="searchInput" class="form-control" placeholder="Поиск по ролям..." onkeyup="searchRoles()">
   </div>
 
   <!-- ТАБЛИЦА -->
@@ -60,10 +60,20 @@
 <script>
   const apiUrl = '/api/roles';
 
-  // Загрузка ролей
+  // === ЗАГРУЗКА РОЛЕЙ ===
   function loadRoles() {
     fetch(apiUrl, { credentials: "include" })
-            .then(r => r.json())
+            .then(r => {
+              if (!r.ok) {
+                if (r.status === 401 || r.status === 403) {
+                  alert("Сессия истекла! Перенаправляю...");
+                  window.location.href = "/login";
+                  return;
+                }
+                throw new Error("HTTP " + r.status);
+              }
+              return r.json();
+            })
             .then(roles => {
               const tbody = document.querySelector('#rolesTable tbody');
               tbody.innerHTML = '';
@@ -87,23 +97,33 @@
           `;
                 tbody.appendChild(tr);
               });
+            })
+            .catch(err => {
+              console.error(err);
+              alert("Не удалось загрузить роли.");
             });
   }
 
-  // СОХРАНЕНИЕ
+  // === СОХРАНЕНИЕ ===
   function saveRole(id, row) {
     const name = row.querySelector('input').value.trim();
     if (!name) {
       alert("Название не может быть пустым!");
       return;
     }
+
     fetch(`${apiUrl}/${id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name }),
       credentials: "include"
     })
-            .then(() => {
+            .then(r => {
+              if (!r.ok) throw new Error("Ошибка обновления");
+              return r.json();
+            })
+            .then(updated => {
+              row.querySelector('input').value = updated.name;
               row.style.backgroundColor = '#d4edda';
               setTimeout(() => row.style.backgroundColor = '', 1000);
             })
@@ -113,36 +133,68 @@
             });
   }
 
-  // ДОБАВЛЕНИЕ
+  // === ДОБАВЛЕНИЕ ===
   document.getElementById("addRoleForm").addEventListener("submit", e => {
     e.preventDefault();
     const name = document.getElementById('name').value.trim();
-    if (!name) {
-      alert("Введите название роли!");
-      return;
-    }
+    if (!name) return alert("Введите название роли!");
+
     fetch(apiUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name }),
       credentials: "include"
     })
-            .then(() => {
+            .then(r => {
+              if (!r.ok) throw new Error("Ошибка добавления");
+              return r.json();
+            })
+            .then(newRole => {
               e.target.reset();
-              loadRoles();
-              alert("Роль добавлена!");
+              // ДОБАВЛЯЕМ В ТАБЛИЦУ СРАЗУ!
+              const tbody = document.querySelector('#rolesTable tbody');
+              const tr = document.createElement('tr');
+              tr.innerHTML = `
+        <td>${newRole.id}</td>
+        <td>
+          <input type="text" value="${newRole.name}"
+                 onblur="saveRole(${newRole.id}, this.parentElement.parentElement)"
+                 class="form-control" style="border:none;">
+        </td>
+        <td>
+          <button class="btn btn-sm btn-success" onclick="saveRole(${newRole.id}, this.parentElement.parentElement)">
+            <i class="bi bi-save"></i>
+          </button>
+          <button class="btn btn-sm btn-danger" onclick="deleteRole(${newRole.id})">
+            <i class="bi bi-trash"></i>
+          </button>
+        </td>
+      `;
+              tbody.appendChild(tr);
+              alert(`Роль "${newRole.name}" добавлена!`);
+            })
+            .catch(err => {
+              console.error(err);
+              alert("Ошибка при добавлении роли.");
             });
   });
 
-  // УДАЛЕНИЕ
+  // === УДАЛЕНИЕ ===
   function deleteRole(id) {
-    if (confirm("Удалить роль? Это может сломать пользователей!")) {
-      fetch(`${apiUrl}/${id}`, { method: "DELETE", credentials: "include" })
-              .then(() => loadRoles());
-    }
+    if (!confirm("Удалить роль? Это может сломать пользователей!")) return;
+
+    fetch(`${apiUrl}/${id}`, {
+      method: "DELETE",
+      credentials: "include"
+    })
+            .then(r => {
+              if (!r.ok) throw new Error("Ошибка удаления");
+              loadRoles();
+            })
+            .catch(() => alert("Не удалось удалить роль."));
   }
 
-  // ПОИСК
+  // === ПОИСК ===
   function searchRoles() {
     const filter = document.getElementById('searchInput').value.toLowerCase();
     const rows = document.querySelectorAll('#rolesTable tbody tr');
@@ -152,15 +204,18 @@
     });
   }
 
-  // СОРТИРОВКА
+  // === СОРТИРОВКА ===
   function sortTable(n) {
     const table = document.getElementById("rolesTable");
     let switching = true;
+    let shouldSwitch;
+
     while (switching) {
       switching = false;
+      shouldSwitch = false;
       const rows = table.rows;
-      for (let i = 1; i < (rows.length - 1); i++) {
-        let shouldSwitch = false;
+
+      for (let i = 1; i < rows.length - 1; i++) {
         const x = rows[i].getElementsByTagName("TD")[n];
         const y = rows[i + 1].getElementsByTagName("TD")[n];
         if (x.innerHTML.toLowerCase() > y.innerHTML.toLowerCase()) {
@@ -168,6 +223,7 @@
           break;
         }
       }
+
       if (shouldSwitch) {
         rows[i].parentNode.insertBefore(rows[i + 1], rows[i]);
         switching = true;
@@ -175,7 +231,7 @@
     }
   }
 
-  // ENTER = СОХРАНИТЬ
+  // === ENTER = СОХРАНИТЬ ===
   document.addEventListener('keydown', e => {
     if (e.key === 'Enter' && e.target.tagName === 'INPUT') {
       e.preventDefault();
@@ -185,7 +241,7 @@
     }
   });
 
-  // СТАРТ
+  // === СТАРТ ===
   loadRoles();
 </script>
 </body>

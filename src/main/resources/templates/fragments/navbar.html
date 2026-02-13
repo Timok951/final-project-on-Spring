@@ -19,34 +19,28 @@
     <div class="collapse navbar-collapse" id="navbarNav">
       <ul class="navbar-nav me-auto">
 
-        <!-- АДМИН -->
-        <li class="nav-item dropdown" sec:authorize="hasRole('ADMIN')">
-          <a class="nav-link dropdown-toggle text-white" href="#" data-bs-toggle="dropdown">Админ</a>
-          <ul class="dropdown-menu">
-            <li><a class="dropdown-item" th:href="@{/admin/dashboard}">Главная</a></li>
-            <li><a class="dropdown-item" th:href="@{/admin/users}">Пользователи</a></li>
-            <li><a class="dropdown-item" th:href="@{/admin/groups}">Группы</a></li>
-            <li><a class="dropdown-item" th:href="@{/admin/courses}">Курсы</a></li>
-            <li><a class="dropdown-item" th:href="@{/admin/departments}">Департаменты</a></li>
-            <li><a class="dropdown-item" th:href="@{/admin/profiles}">Профили</a></li>
-            <li><a class="dropdown-item" th:href="@{/admin/roles}">Роли</a></li>
-            <li><a class="dropdown-item" th:href="@{/admin/submissions}">Сдачи</a></li>
-            <li><a class="dropdown-item" th:href="@{/admin/homeworks}">ДЗ</a></li>
-          </ul>
-        </li>
+        <!-- АДМИН — ПЛОСКИЙ СПИСОК -->
+        <span sec:authorize="hasRole('ROLE_ADMIN')">
+          <li class="nav-item"><a class="nav-link text-white" th:href="@{/admin/dashboard}">Главная</a></li>
+          <li class="nav-item"><a class="nav-link text-white" th:href="@{/admin/users}">Пользователи</a></li>
+          <li class="nav-item"><a class="nav-link text-white" th:href="@{/admin/groups}">Группы</a></li>
+          <li class="nav-item"><a class="nav-link text-white" th:href="@{/admin/courses}">Курсы</a></li>
+          <li class="nav-item"><a class="nav-link text-white" th:href="@{/admin/departments}">Департаменты</a></li>
+          <li class="nav-item"><a class="nav-link text-white" th:href="@{/admin/profiles}">Профили</a></li>
+          <li class="nav-item"><a class="nav-link text-white" th:href="@{/admin/roles}">Роли</a></li>
+          <li class="nav-item"><a class="nav-link text-white" th:href="@{/admin/submissions}">Сдачи</a></li>
+          <li class="nav-item"><a class="nav-link text-white" th:href="@{/admin/homeworks}">ДЗ</a></li>
+        </span>
 
-        <!-- УЧИТЕЛЬ -->
-        <li class="nav-item dropdown" sec:authorize="hasRole('TEACHER')">
-          <a class="nav-link dropdown-toggle text-white" href="#" data-bs-toggle="dropdown">Учитель</a>
-          <ul class="dropdown-menu">
-            <li><a class="dropdown-item" th:href="@{/teacher/homeworks}">Мои ДЗ</a></li>
-            <li><a class="dropdown-item" th:href="@{/teacher/students}">Мои студенты</a></li>
-            <li><a class="dropdown-item" th:href="@{/teacher/submissions}">Сдачи ДЗ</a></li>
-          </ul>
-        </li>
+        <!-- УЧИТЕЛЬ — ПЛОСКИЙ СПИСОК -->
+        <span sec:authorize="hasRole('ROLE_TEACHER')">
+          <li class="nav-item"><a class="nav-link text-white" th:href="@{/teacher/homeworks}">Мои ДЗ</a></li>
+          <li class="nav-item"><a class="nav-link text-white" th:href="@{/teacher/students}">Мои студенты</a></li>
+          <li class="nav-item"><a class="nav-link text-white" th:href="@{/teacher/submissions}">Сдачи ДЗ</a></li>
+        </span>
 
-        <!-- СТУДЕНТ -->
-        <li class="nav-item" sec:authorize="hasRole('STUDENT')">
+        <!-- СТУДЕНТ — ОДИН ПУНКТ -->
+        <li class="nav-item" sec:authorize="hasRole('ROLE_STUDENT')">
           <a class="nav-link text-white" th:href="@{/student/homeworks}">Мои ДЗ</a>
         </li>
 

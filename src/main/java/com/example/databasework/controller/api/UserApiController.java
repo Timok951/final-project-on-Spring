@@ -15,15 +15,11 @@ import java.util.List;
 @RequestMapping("/api/users")
 @RequiredArgsConstructor
 @CrossOrigin(origins = "http://localhost:8080", allowCredentials = "true")
-@PreAuthorize("hasRole('ADMIN')")  // ← ЛУЧШЕ PreAuthorize!
 public class UserApiController {
 
     private final UserService userService;
 
-    @GetMapping
-    public ResponseEntity<List<UserDto>> getAllUsers() {
-        return ResponseEntity.ok(userService.getAllUsersDto());
-    }
+
 
     @GetMapping("/{id}")
     public ResponseEntity<UserDto> getUserById(@PathVariable Long id) {
@@ -50,5 +46,12 @@ public class UserApiController {
     public ResponseEntity<Void> deleteUser(@PathVariable Long id) {
         userService.deleteUser(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping
+    public List<UserDto> getAllUsers() {
+        return userService.getAllUsers().stream()
+                .map(UserDto::from)
+                .toList();
     }
 }

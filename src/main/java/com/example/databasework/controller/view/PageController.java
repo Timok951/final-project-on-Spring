@@ -20,11 +20,11 @@ public class PageController {
     // УЧИТЕЛЬ
     @GetMapping("/teacher/students")  public String teacherStudents()  { return "teacher/students"; }
     @GetMapping("/teacher/homeworks") public String teacherHomeworks() { return "teacher/homeworks"; }
-    @GetMapping("/teacher/homeworks") public String teacherSubmissions() { return "teacher/submissions"; }
+    @GetMapping("/teacher/submissions") public String teacherSubmissions() { return "teacher/submissions"; }
 
 
     // СТУДЕНТ
-    @GetMapping("/student/homeworks") public String studentHomeworks() { return "student/my-homeworks"; }
+    @GetMapping("/student/my-homework") public String studentHomeworks() { return "student/my-homework"; }
 
 
     // АВТОРИЗАЦИЯ

@@ -1,5 +1,6 @@
 package com.example.databasework.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Getter;
@@ -21,6 +22,7 @@ public class DepartmentModel {
     private String name;
 
     @OneToMany(mappedBy = "department")
+    @JsonIgnore
     private List<CourseModel> courses;
 
     public Long getId() { return id; }

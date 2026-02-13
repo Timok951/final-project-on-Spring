@@ -1,10 +1,12 @@
 package com.example.databasework.controller.api;
 
 import com.example.databasework.dto.RegisterRequest;
+import com.example.databasework.model.RoleEnum;
 import com.example.databasework.model.RoleModel;
 import com.example.databasework.model.UserModel;
 import com.example.databasework.repository.RoleRepository;
 import com.example.databasework.repository.UserRepository;
+import com.example.databasework.service.UserService;  // ← ДОБАВЬ!
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -31,29 +33,53 @@ public class AuthRestController {
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
+    private final UserService userService;  // ← ДОБАВЬ!
 
-    // РЕГИСТРАЦИЯ
     @PostMapping("/register")
-    public ResponseEntity<?> register(@RequestBody RegisterRequest request) {
-        if (userRepository.findByUsername(request.getUsername()).isPresent()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Пользователь существует"));
+    public ResponseEntity<?> register(@RequestBody Map<String, String> request) {
+        logger.info("Регистрация: username={}, role={}", request.get("username"), request.get("role"));
+
+        String username = request.get("username");
+        String email = request.get("email");
+        String password = request.get("password");
+        String roleStr = request.get("role");
+
+        if (username == null || email == null || password == null || roleStr == null) {
+            return ResponseEntity.badRequest().body("Все поля обязательны");
         }
 
-        RoleModel role = roleRepository.findByName(request.getRole())
-                .orElseThrow(() -> new RuntimeException("Роль не найдена"));
+        if (password.length() < 6 || !password.matches(".*[!@#$%^&*()].*")) {
+            return ResponseEntity.badRequest().body("Пароль: минимум 6 символов и 1 спецсимвол");
+        }
 
-        UserModel user = new UserModel();
-        user.setUsername(request.getUsername());
-        user.setEmail(request.getEmail());
-        user.setPassword(passwordEncoder.encode(request.getPassword()));
-        user.setRole(role);
-        userRepository.save(user);
+        try {
+            RoleEnum roleEnum = RoleEnum.valueOf(roleStr.toUpperCase());
+            logger.info("RoleEnum: {}", roleEnum.name());  // ← .name() — ОК
 
-        logger.info("Пользователь {} зарегистрирован", user.getUsername());
-        return ResponseEntity.ok(Map.of("message", "Регистрация успешна"));
+            RoleModel role = roleRepository.findByName(roleEnum)
+                    .orElseThrow(() -> new RuntimeException("Роль не найдена: " + roleEnum.name()));
+
+            UserModel user = new UserModel();
+            user.setUsername(username);
+            user.setEmail(email);
+            user.setPassword(passwordEncoder.encode(password));
+            user.setRole(role);
+            user.setEnabled(true);
+
+            userService.saveUser(user);
+            logger.info("Пользователь сохранён: {}", username);
+            return ResponseEntity.ok("Пользователь зарегистрирован");
+
+        } catch (IllegalArgumentException e) {
+            logger.warn("Недопустимая роль: {}", roleStr);
+            return ResponseEntity.badRequest().body("Недопустимая роль: " + roleStr);
+        } catch (Exception e) {
+            logger.error("Ошибка при регистрации", e);
+            return ResponseEntity.status(500).body("Ошибка сервера: " + e.getMessage());
+        }
     }
 
-    // ЛОГИН — СОЗДАЁТ СЕССИЮ!
+    // ЛОГИН
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody Map<String, String> creds, HttpServletRequest request) {
         String username = creds.get("username");
@@ -64,23 +90,19 @@ public class AuthRestController {
                     new UsernamePasswordAuthenticationToken(username, password)
             );
 
-            // ← ДОБАВЬ ЭТО!
             SecurityContextHolder.getContext().setAuthentication(auth);
             request.getSession().setAttribute(
                     HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
                     SecurityContextHolder.getContext()
             );
-            SecurityContextHolder.getContext().setAuthentication(auth);
 
-            // СЕССИЯ СОЗДАНА АВТОМАТИЧЕСКИ → JSESSIONID В КУКАХ!
             UserModel user = userRepository.findByUsername(username).get();
 
-            logger.info("Вход: {} | Роль: {}", username, user.getRole().getName());
+            logger.info("Вход: {} | Роль: {}", username, user.getRole().getName().name());  // ← .name()!
             return ResponseEntity.ok(Map.of(
                     "username", user.getUsername(),
-                    "role", user.getRole().getName()
+                    "role", user.getRole().getName().name()  // ← .name()!
             ));
-
 
         } catch (Exception e) {
             return ResponseEntity.status(401).body(Map.of("error", "Неверный логин/пароль"));
@@ -95,7 +117,7 @@ public class AuthRestController {
         UserModel user = userRepository.findByUsername(auth.getName()).get();
         return ResponseEntity.ok(Map.of(
                 "username", user.getUsername(),
-                "role", user.getRole().getName()
+                "role", user.getRole().getName() // ← .name()!
         ));
     }
 

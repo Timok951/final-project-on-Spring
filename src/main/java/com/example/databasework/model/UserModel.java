@@ -1,5 +1,6 @@
 package com.example.databasework.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -33,7 +34,6 @@ public class UserModel {
 
     private boolean enabled = true;
 
-    // Теперь у пользователя одна роль
     @ManyToOne
     @JoinColumn(name = "role_id")  // FK к roles
     private RoleModel role;
@@ -43,14 +43,18 @@ public class UserModel {
     private GroupModel group;
 
     @OneToOne(mappedBy = "user", cascade = CascadeType.ALL)
+    @JsonIgnore
     private ProfileModel profile;
 
     @OneToMany(mappedBy = "teacher")
+    @JsonIgnore
     private List<HomeworkModel> createdHomeworks;
 
     @ManyToMany(mappedBy = "assignedStudents")
+    @JsonIgnore
     private Set<HomeworkModel> assignedHomeworks;
 
     @OneToMany(mappedBy = "student")
+    @JsonIgnore
     private List<SubmissionModel> submissions;
 }

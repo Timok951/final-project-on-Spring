@@ -4,45 +4,47 @@
       lang="ru">
 <head>
   <meta charset="UTF-8">
-  <title>Сдачи ДЗ</title>
+  <title>Пользователи</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"/>
 </head>
 <body>
 <div class="container mt-4">
   <div th:replace="fragments/navbar :: navbar"></div>
-  <h3>Сдачи домашних заданий</h3>
+  <h3>Пользователи</h3>
 
-  <!-- ФОРМА ДОБАВЛЕНИЯ — КАК В USERS! -->
-  <form id="addSubmissionForm" class="row g-2 mb-3">
+  <!-- ФОРМА ДОБАВЛЕНИЯ -->
+  <form id="addUserForm" class="row g-2 mb-3" sec:authorize="hasRole('ADMIN')">
     <div class="col-md-3">
-      <select id="homeworkId" class="form-select" required>
-        <option value="">Выберите домашку</option>
-      </select>
+      <input type="text" id="username" class="form-control" placeholder="Логин" required>
     </div>
-    <div class="col-md-3" sec:authorize="hasRole('ADMIN')">
-      <select id="studentId" class="form-select">
-        <option value="">Выберите студента</option>
-      </select>
+    <div class="col-md-3">
+      <input type="email" id="email" class="form-control" placeholder="Email" required>
     </div>
-    <div class="col-md-5">
-      <textarea id="answerText" class="form-control" placeholder="Ответ" rows="2" required></textarea>
+    <div class="col-md-2">
+      <input type="password" id="password" class="form-control" placeholder="Пароль" required>
+    </div>
+    <div class="col-md-2">
+      <select id="roleId" class="form-select" required>
+        <option value="">Роль</option>
+        <option value="1">ADMIN</option>
+        <option value="2">TEACHER</option>
+        <option value="3">USER</option>
+      </select>
     </div>
     <div class="col-auto">
-      <button type="submit" class="btn btn-success">Сдать ДЗ</button>
+      <button type="submit" class="btn btn-success">+ Добавить</button>
     </div>
   </form>
 
-  <!-- ТАБЛИЦА — EXCEL-СТИЛЬ -->
+  <!-- ТАБЛИЦА -->
   <div class="table-responsive">
     <table class="table table-bordered table-striped" id="table">
       <thead class="table-light">
       <tr>
         <th>ID</th>
-        <th>Домашка</th>
-        <th>Студент</th>
-        <th>Ответ</th>
-        <th>Дата</th>
-        <th>Оценка</th>
+        <th>Логин</th>
+        <th>Email</th>
+        <th>Роль</th>
         <th>Действия</th>
       </tr>
       </thead>
@@ -52,100 +54,52 @@
 </div>
 
 <script>
-  const api = '/api/submissions';
-  const homeworkApi = '/api/homeworks';
-  const usersApi = '/api/users';
+  const api = '/api/users';
 
-  // Загрузка домашек
-  function loadHomeworks() {
-    fetch(homeworkApi, { credentials: "include" })
-            .then(r => r.json())
-            .then(data => {
-              const select = document.getElementById('homeworkId');
-              select.innerHTML = '<option value="">Выберите домашку</option>';
-              data.forEach(h => select.innerHTML += `<option value="${h.id}">${h.title}</option>`);
-            });
-  }
-
-  // Загрузка студентов (только для админа)
-  function loadStudents() {
-    fetch(usersApi, { credentials: "include" })
-            .then(r => r.json())
-            .then(users => {
-              const select = document.getElementById('studentId');
-              select.innerHTML = '<option value="">Выберите студента</option>';
-              users.filter(u => u.roleName === 'USER').forEach(u => {
-                select.innerHTML += `<option value="${u.id}">${u.username}</option>`;
-              });
-            });
-  }
-
-  // Загрузка сдач
-  function load() {
-    fetch(api, { credentials: "include" })
-            .then(r => r.json())
-            .then(data => {
-              const tbody = document.querySelector('#table tbody');
-              tbody.innerHTML = '';
-              data.forEach(s => {
-                const tr = document.createElement('tr');
-                tr.innerHTML = `
-            <td>${s.id}</td>
-            <td>${s.homeworkTitle || '-'}</td>
-            <td>${s.studentUsername || '-'}</td>
-            <td>
-              <textarea onblur="save(${s.id}, this.parentElement.parentElement)"
-                        style="border:none;width:100%;resize:vertical;">${s.answerText || ''}</textarea>
-            </td>
-            <td>${new Date(s.submittedAt).toLocaleString()}</td>
-            <td>
-              <input type="number" min="0" max="100" value="${s.grade || ''}"
-                     onblur="save(${s.id}, this.parentElement.parentElement)"
-                     style="border:none;width:60px;">
-            </td>
-            <td>
-              <button class="btn btn-sm btn-success me-2" onclick="save(${s.id}, this.parentElement.parentElement)">💾</button>
-              <button sec:authorize="hasAnyRole('ADMIN','TEACHER')"
-                      class="btn btn-sm btn-danger" onclick="deleteSubmission(${s.id})">🗑️</button>
-            </td>
-          `;
-                tbody.appendChild(tr);
-              });
-            });
-  }
-
-  // СОХРАНЕНИЕ
-  function save(id, row) {
-    const answerText = row.querySelector('textarea').value;
-    const grade = row.querySelector('input[type=number]').value;
+  function save(id, input) {
+    const row = input.closest('tr');
+    const data = {
+      username: row.querySelectorAll('input')[0].value,
+      email: row.querySelectorAll('input')[1].value,
+      roleId: row.querySelector('select').value
+    };
 
     fetch(`${api}/${id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ answerText, grade: grade || null }),
+      body: JSON.stringify(data),
       credentials: "include"
     })
-            .then(() => {
-              row.style.backgroundColor = '#d4edda';
-              setTimeout(() => row.style.backgroundColor = '', 1000);
-            })
-            .catch(() => {
-              row.style.backgroundColor = '#f8d7da';
-              setTimeout(() => row.style.backgroundColor = '', 1000);
-            });
+            .then(() => row.style.backgroundColor = '#d4edda')
+            .catch(() => row.style.backgroundColor = '#f8d7da')
+            .finally(() => setTimeout(() => row.style.backgroundColor = '', 1000));
   }
 
-  // ДОБАВЛЕНИЕ
-  document.getElementById("addSubmissionForm").addEventListener("submit", e => {
+  function deleteUser(id) {
+    if (confirm("Удалить?")) {
+      fetch(`${api}/${id}`, { method: "DELETE", credentials: "include" })
+              .then(() => location.reload()); // или перезагрузить только таблицу
+    }
+  }
+
+  // ENTER
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT') {
+      e.preventDefault();
+      const id = e.target.closest('tr').querySelector('td').textContent;
+      save(id, e.target);
+    }
+  });
+
+  // Добавление
+  document.getElementById("addUserForm")?.addEventListener("submit", e => {
     e.preventDefault();
     const data = {
-      homeworkId: document.getElementById('homeworkId').value,
-      answerText: document.getElementById('answerText').value
+      username: document.getElementById('username').value,
+      email: document.getElementById('email').value,
+      password: document.getElementById('password').value,
+      roleId: document.getElementById('roleId').value
     };
-    // Админ может указать студента
-    if (document.getElementById('studentId')) {
-      data.studentId = document.getElementById('studentId').value;
-    }
     fetch(api, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -154,34 +108,45 @@
     })
             .then(() => {
               e.target.reset();
-              load();
+              location.reload(); // или обновить таблицу
             });
   });
-
-  // УДАЛЕНИЕ
-  function deleteSubmission(id) {
-    if (confirm("Удалить сдачу?")) {
-      fetch(`${api}/${id}`, { method: "DELETE", credentials: "include" })
-              .then(() => load());
-    }
+  // === ЗАГРУЗКА ПОЛЬЗОВАТЕЛЕЙ ===
+  function load() {
+    fetch(api, { credentials: "include" })
+            .then(r => {
+              if (!r.ok) throw new Error('Failed to load users');
+              return r.json();
+            })
+            .then(users => {
+              const tbody = document.querySelector('#table tbody');
+              tbody.innerHTML = '';
+              users.forEach(u => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+          <td>${u.id}</td>
+          <td><input type="text" value="${u.username}" onblur="save(${u.id}, this)"></td>
+          <td><input type="email" value="${u.email || ''}" onblur="save(${u.id}, this)"></td>
+          <td>
+            <select onchange="save(${u.id}, this)" ${u.roleId == null ? 'disabled' : ''}>
+              <option value="1" ${u.roleId == 1 ? 'selected' : ''}>ADMIN</option>
+              <option value="2" ${u.roleId == 2 ? 'selected' : ''}>TEACHER</option>
+              <option value="3" ${u.roleId == 3 ? 'selected' : ''}>USER</option>
+            </select>
+          </td>
+          <td>
+            <button class="btn btn-sm btn-danger" onclick="deleteUser(${u.id})">Удалить</button>
+          </td>
+        `;
+                tbody.appendChild(tr);
+              });
+            })
+            .catch(err => {
+              console.error('Load error:', err);
+              alert('Не удалось загрузить пользователей');
+            });
   }
-
-  // ENTER = СОХРАНИТЬ
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Enter' && !e.shiftKey && e.target.tagName !== 'BUTTON') {
-      e.preventDefault();
-      const row = e.target.closest('tr');
-      if (row) {
-        const id = row.querySelector('td').textContent;
-        save(id, row);
-      }
-    }
-  });
-
-  // СТАРТ
   load();
-  loadHomeworks();
-  if (document.getElementById('studentId')) loadStudents();
 </script>
 </body>
 </html>

@@ -51,7 +51,7 @@ public class UserServiceImpl implements UserService {
     @Override
     public UserModel createUser(UserDto dto) {
         UserModel user = dto.toModel();
-        user.setPassword(passwordEncoder.encode(dto.password()));
+        user.setPassword(passwordEncoder.encode(dto.password())); // ← password() ЕСТЬ!
         user.setRole(roleRepository.findByName(dto.roleName())
                 .orElseThrow(() -> new RuntimeException("Роль не найдена: " + dto.roleName())));
         return userRepository.save(user);

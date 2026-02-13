@@ -20,9 +20,9 @@ public class DepartmentApiController {
     private final DepartmentService departmentService;
 
     @GetMapping
-    public List<DepartmentDto> getAll() {
+    public List<DepartmentDto> getAllDepartments() {
         return departmentService.getAllDepartments().stream()
-                .map(DepartmentDto::from)
+                .map(d -> new DepartmentDto(d.getId(), d.getName()))
                 .toList();
     }
 

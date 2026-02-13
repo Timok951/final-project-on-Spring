@@ -1,6 +1,7 @@
 package com.example.databasework.service.impl;
 
 import com.example.databasework.model.HomeworkModel;
+import com.example.databasework.model.UserModel;
 import com.example.databasework.repository.HomeworkRepository;
 import com.example.databasework.service.HomeworkService;
 import jakarta.persistence.EntityNotFoundException;
@@ -49,5 +50,10 @@ public class HomeworkServiceImpl implements HomeworkService {
     @Override
     public void deleteHomework(Long id) {
         homeworkRepository.deleteById(id);
+    }
+
+    @Override
+    public List<HomeworkModel> getHomeworksForStudent(UserModel student) {
+        return homeworkRepository.findByAssignedStudents(student);
     }
 }
